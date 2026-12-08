@@ -1,0 +1,1506 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Finanzas Quincenales Inteligentes — Dashboard</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Google Fonts: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        brand: {
+                            50: '#eef2ff',
+                            100: '#e0e7ff',
+                            500: '#6366f1',
+                            600: '#4f46e5',
+                            700: '#4338ca',
+                            900: '#1e1b4b',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        /* Estilos personalizados suaves para scrollbars y transiciones */
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f8fafc;
+            color: #0f172a;
+        }
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f5f9;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 9999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+        .card-shadow {
+            box-shadow: 0 1px 3px 0 rgba(15, 23, 42, 0.04), 0 4px 12px -2px rgba(15, 23, 42, 0.03);
+        }
+        input[type="number"]::-webkit-inner-spin-button,
+        input[type="number"]::-webkit-outer-spin-button {
+            opacity: 1;
+        }
+    </style>
+</head>
+<body class="antialiased selection:bg-indigo-100 selection:text-indigo-900 pb-12">
+
+    <!-- Notificación Toast Flotante -->
+    <div id="toast" class="fixed bottom-5 right-5 z-50 transform translate-y-24 opacity-0 transition-all duration-300 pointer-events-none">
+        <div class="bg-slate-900 text-white px-4 py-3 rounded-xl shadow-xl flex items-center gap-3 text-sm font-medium border border-slate-700">
+            <i id="toast-icon" class="fa-solid fa-circle-check text-emerald-400 text-base"></i>
+            <span id="toast-msg">Acción completada</span>
+        </div>
+    </div>
+
+    <!-- Modal Confirmación Reinicio -->
+    <div id="reset-modal" class="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm hidden items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-100">
+            <div class="flex items-center gap-3 text-amber-600 mb-3">
+                <div class="w-10 h-10 rounded-xl bg-amber-50 flex items-center justify-center">
+                    <i class="fa-solid fa-rotate-left text-lg"></i>
+                </div>
+                <h3 class="text-lg font-bold text-slate-900">¿Restaurar datos de ejemplo?</h3>
+            </div>
+            <p class="text-sm text-slate-600 mb-6 leading-relaxed">
+                Se borrarán tus movimientos personalizados actuales y se cargará nuevamente la plantilla inicial de la Quincena 1 con todos los registros de ejemplo.
+            </p>
+            <div class="flex justify-end gap-3">
+                <button onclick="closeResetModal()" class="px-4 py-2.5 rounded-xl text-sm font-semibold text-slate-600 hover:bg-slate-100 transition">
+                    Cancelar
+                </button>
+                <button onclick="confirmResetData()" class="px-4 py-2.5 rounded-xl text-sm font-semibold bg-amber-600 hover:bg-amber-700 text-white shadow-sm transition">
+                    Sí, restaurar ejemplo
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Nueva Meta de Ahorro -->
+    <div id="goal-modal" class="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm hidden items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-100">
+            <div class="flex items-center justify-between mb-4">
+                <h3 class="text-lg font-bold text-slate-900 flex items-center gap-2">
+                    <i class="fa-solid fa-bullseye text-emerald-600"></i> Nueva Meta de Ahorro
+                </h3>
+                <button onclick="closeGoalModal()" class="text-slate-400 hover:text-slate-600 p-1">
+                    <i class="fa-solid fa-xmark text-lg"></i>
+                </button>
+            </div>
+            <form id="goal-form" onsubmit="addNewGoal(event)" class="space-y-4">
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1">Nombre de la Meta</label>
+                    <input type="text" id="goal-name" required placeholder="Ej. Enganche Auto / Fondo Médico" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Objetivo ($)</label>
+                        <input type="number" id="goal-target" required min="1" step="0.01" placeholder="15000" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Saldo Inicial ($)</label>
+                        <input type="number" id="goal-initial" required min="0" step="0.01" value="0" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Aporte Quincena ($)</label>
+                        <input type="number" id="goal-contribution" required min="0" step="0.01" placeholder="1000" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                    </div>
+                </div>
+                <div class="flex justify-end gap-2 pt-2">
+                    <button type="button" onclick="closeGoalModal()" class="px-4 py-2.5 rounded-xl text-sm font-semibold text-slate-600 hover:bg-slate-100">Cancelar</button>
+                    <button type="submit" class="px-5 py-2.5 rounded-xl text-sm font-semibold bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm">Crear Meta</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Barra Superior / Header -->
+    <header class="bg-white border-b border-slate-200/80 sticky top-0 z-30">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
+            <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+                <!-- Logo y Título -->
+                <div class="flex items-center gap-3.5">
+                    <div class="w-11 h-11 rounded-2xl bg-gradient-to-br from-indigo-600 to-emerald-500 flex items-center justify-center text-white shadow-md shadow-indigo-500/20 shrink-0">
+                        <i class="fa-solid fa-chart-pie text-xl"></i>
+                    </div>
+                    <div>
+                        <div class="flex items-center gap-2 flex-wrap">
+                            <h1 class="text-lg sm:text-xl font-extrabold text-slate-900 tracking-tight">Finanzas Quincenales Inteligentes</h1>
+                            <span class="px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider bg-indigo-50 text-indigo-700 rounded-full border border-indigo-100">Dashboard V3</span>
+                        </div>
+                        <p class="text-xs sm:text-sm text-slate-500">Control automatizado 50/30/20, detector de gastos hormiga y proyección de ahorro</p>
+                    </div>
+                </div>
+
+                <!-- Controles Globales (Período y Acciones) -->
+                <div class="flex flex-wrap items-center gap-2.5">
+                    <div class="relative">
+                        <select id="period-select" onchange="updateSettings()" class="appearance-none bg-slate-50 border border-slate-200 text-slate-800 text-xs sm:text-sm font-semibold rounded-xl pl-3.5 pr-9 py-2.5 focus:outline-none focus:ring-2 focus:ring-indigo-500 cursor-pointer">
+                            <option value="Quincena 1 (Del 1 al 15)">Quincena 1 (Del 1 al 15)</option>
+                            <option value="Quincena 2 (Del 16 al 30)">Quincena 2 (Del 16 al 30)</option>
+                        </select>
+                        <i class="fa-solid fa-chevron-down text-xs text-slate-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+                    </div>
+
+                    <button onclick="exportToCSV()" class="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-semibold shadow-sm transition cursor-pointer">
+                        <i class="fa-solid fa-file-csv"></i>
+                        <span>Exportar CSV</span>
+                    </button>
+
+                    <button onclick="openResetModal()" title="Restaurar datos de ejemplo" class="inline-flex items-center gap-1.5 px-3 py-2.5 rounded-xl bg-white hover:bg-slate-50 text-slate-600 border border-slate-200 text-xs sm:text-sm font-semibold transition cursor-pointer">
+                        <i class="fa-solid fa-rotate-left"></i>
+                        <span class="hidden sm:inline">Reiniciar</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Barra de Parámetros Configurables en Tiempo Real -->
+            <div class="mt-4 pt-3.5 border-t border-slate-100 grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div class="flex items-center justify-between bg-slate-50/90 px-3.5 py-2 rounded-xl border border-slate-200/70">
+                    <div class="flex items-center gap-2">
+                        <span class="w-7 h-7 rounded-lg bg-emerald-100 text-emerald-700 flex items-center justify-center text-xs"><i class="fa-solid fa-piggy-bank"></i></span>
+                        <label for="cfg-savings-target" class="text-xs font-semibold text-slate-700">Meta de Ahorro (%)</label>
+                    </div>
+                    <div class="flex items-center gap-1">
+                        <input type="number" id="cfg-savings-target" min="1" max="90" step="1" onchange="updateSettings()" class="w-16 text-right font-bold text-sm text-emerald-700 bg-white border border-slate-200 rounded-lg px-2 py-1 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                        <span class="text-xs font-bold text-slate-500">%</span>
+                    </div>
+                </div>
+
+                <div class="flex items-center justify-between bg-slate-50/90 px-3.5 py-2 rounded-xl border border-slate-200/70">
+                    <div class="flex items-center gap-2">
+                        <span class="w-7 h-7 rounded-lg bg-amber-100 text-amber-700 flex items-center justify-center text-xs"><i class="fa-solid fa-bug"></i></span>
+                        <label for="cfg-ant-cap" class="text-xs font-semibold text-slate-700">Tope Gasto Hormiga (%)</label>
+                    </div>
+                    <div class="flex items-center gap-1">
+                        <input type="number" id="cfg-ant-cap" min="1" max="50" step="1" onchange="updateSettings()" class="w-16 text-right font-bold text-sm text-amber-700 bg-white border border-slate-200 rounded-lg px-2 py-1 focus:outline-none focus:ring-2 focus:ring-amber-500">
+                        <span class="text-xs font-bold text-slate-500">%</span>
+                    </div>
+                </div>
+
+                <div class="flex items-center justify-between bg-slate-50/90 px-3.5 py-2 rounded-xl border border-slate-200/70">
+                    <div class="flex items-center gap-2">
+                        <span class="w-7 h-7 rounded-lg bg-indigo-100 text-indigo-700 flex items-center justify-center text-xs"><i class="fa-solid fa-calendar-day"></i></span>
+                        <label for="cfg-days-left" class="text-xs font-semibold text-slate-700">Días Restantes Quincena</label>
+                    </div>
+                    <div class="flex items-center gap-1">
+                        <input type="number" id="cfg-days-left" min="1" max="16" step="1" onchange="updateSettings()" class="w-16 text-right font-bold text-sm text-indigo-700 bg-white border border-slate-200 rounded-lg px-2 py-1 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                        <span class="text-xs font-bold text-slate-500">días</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Contenedor Principal -->
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 space-y-6">
+
+        <!-- SECCIÓN 1: KPIs INTELIGENTES CON DIAGNÓSTICO EN TIEMPO REAL -->
+        <section aria-label="Indicadores Clave">
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+                
+                <!-- KPI 1: Ingresos Netos Reales -->
+                <div class="bg-white rounded-2xl p-5 border border-slate-200/80 card-shadow flex flex-col justify-between">
+                    <div>
+                        <div class="flex items-center justify-between mb-2">
+                            <span class="text-xs font-bold uppercase tracking-wider text-slate-400">Ingresos Netos</span>
+                            <span class="w-8 h-8 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center text-sm">
+                                <i class="fa-solid fa-wallet"></i>
+                            </span>
+                        </div>
+                        <div id="kpi-income-real" class="text-2xl font-extrabold text-slate-900 tracking-tight">$0.00</div>
+                        <div class="text-xs text-slate-500 mt-1">
+                            Esperado: <span id="kpi-income-expected" class="font-semibold text-slate-700">$0.00</span>
+                        </div>
+                    </div>
+                    <div class="mt-4 pt-3 border-t border-slate-100">
+                        <span id="kpi-income-badge" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold bg-emerald-50 text-emerald-700">
+                            <i class="fa-solid fa-circle-check"></i> En meta de ingresos
+                        </span>
+                    </div>
+                </div>
+
+                <!-- KPI 2: Total Gastos Reales -->
+                <div class="bg-white rounded-2xl p-5 border border-slate-200/80 card-shadow flex flex-col justify-between">
+                    <div>
+                        <div class="flex items-center justify-between mb-2">
+                            <span class="text-xs font-bold uppercase tracking-wider text-slate-400">Gastos Totales</span>
+                            <span class="w-8 h-8 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center text-sm">
+                                <i class="fa-solid fa-credit-card"></i>
+                            </span>
+                        </div>
+                        <div id="kpi-expenses-real" class="text-2xl font-extrabold text-slate-900 tracking-tight">$0.00</div>
+                        <div class="text-xs text-slate-500 mt-1">
+                            Límite sugerido: <span id="kpi-expenses-limit" class="font-semibold text-slate-700">$0.00</span>
+                        </div>
+                    </div>
+                    <div class="mt-4 pt-3 border-t border-slate-100">
+                        <span id="kpi-expenses-badge" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold bg-emerald-50 text-emerald-700">
+                            <i class="fa-solid fa-shield-halved"></i> Bajo control
+                        </span>
+                    </div>
+                </div>
+
+                <!-- KPI 3: Tasa de Ahorro Real -->
+                <div class="bg-white rounded-2xl p-5 border border-slate-200/80 card-shadow flex flex-col justify-between">
+                    <div>
+                        <div class="flex items-center justify-between mb-2">
+                            <span class="text-xs font-bold uppercase tracking-wider text-slate-400">Ahorro Quincenal</span>
+                            <span class="w-8 h-8 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center text-sm">
+                                <i class="fa-solid fa-seedling"></i>
+                            </span>
+                        </div>
+                        <div class="flex items-baseline gap-2">
+                            <span id="kpi-savings-real" class="text-2xl font-extrabold text-emerald-600 tracking-tight">$0.00</span>
+                            <span id="kpi-savings-rate" class="text-xs font-bold px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700">0%</span>
+                        </div>
+                        <div class="text-xs text-slate-500 mt-1">
+                            Meta ideal (<span id="kpi-savings-target-pct">20%</span>): <span id="kpi-savings-target-amt" class="font-semibold text-slate-700">$0.00</span>
+                        </div>
+                    </div>
+                    <div class="mt-4 pt-3 border-t border-slate-100">
+                        <span id="kpi-savings-badge" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold bg-emerald-50 text-emerald-700">
+                            <i class="fa-solid fa-trophy"></i> Meta superada
+                        </span>
+                    </div>
+                </div>
+
+                <!-- KPI 4: Detector de Gasto Hormiga -->
+                <div class="bg-white rounded-2xl p-5 border border-slate-200/80 card-shadow flex flex-col justify-between">
+                    <div>
+                        <div class="flex items-center justify-between mb-2">
+                            <span class="text-xs font-bold uppercase tracking-wider text-slate-400">Gasto Hormiga</span>
+                            <span class="w-8 h-8 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center text-sm">
+                                <i class="fa-solid fa-mug-hot"></i>
+                            </span>
+                        </div>
+                        <div class="flex items-baseline gap-2">
+                            <span id="kpi-ant-real" class="text-2xl font-extrabold text-slate-900 tracking-tight">$0.00</span>
+                            <span id="kpi-ant-pct" class="text-xs font-bold px-2 py-0.5 rounded-md bg-slate-100 text-slate-700">0%</span>
+                        </div>
+                        <div class="text-xs text-slate-500 mt-1">
+                            Tope máx (<span id="kpi-ant-cap-pct">5%</span>): <span id="kpi-ant-cap-amt" class="font-semibold text-slate-700">$0.00</span>
+                        </div>
+                    </div>
+                    <div class="mt-4 pt-3 border-t border-slate-100">
+                        <span id="kpi-ant-badge" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold bg-emerald-50 text-emerald-700">
+                            <i class="fa-solid fa-check"></i> Nivel saludable
+                        </span>
+                    </div>
+                </div>
+
+                <!-- KPI 5: Presupuesto Diario y Saldo Libre -->
+                <div class="bg-gradient-to-br from-slate-900 to-indigo-950 text-white rounded-2xl p-5 shadow-md flex flex-col justify-between">
+                    <div>
+                        <div class="flex items-center justify-between mb-2">
+                            <span class="text-xs font-bold uppercase tracking-wider text-indigo-200">Presupuesto Diario</span>
+                            <span class="w-8 h-8 rounded-xl bg-white/10 text-emerald-300 flex items-center justify-center text-sm">
+                                <i class="fa-solid fa-bolt"></i>
+                            </span>
+                        </div>
+                        <div id="kpi-daily-budget" class="text-2xl font-extrabold text-white tracking-tight">$0.00<span class="text-xs font-normal text-indigo-200">/día</span></div>
+                        <div class="text-xs text-indigo-200 mt-1">
+                            Saldo libre quincena: <span id="kpi-free-balance" class="font-bold text-emerald-300">$0.00</span>
+                        </div>
+                    </div>
+                    <div class="mt-4 pt-3 border-t border-white/10">
+                        <span id="kpi-balance-badge" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-400/20">
+                            <i class="fa-solid fa-arrow-trend-up"></i> Superávit saludable
+                        </span>
+                    </div>
+                </div>
+
+            </div>
+        </section>
+
+        <!-- SECCIÓN 2: GRÁFICAS INTERACTIVAS Y MOTOR REGLA 50/30/20 -->
+        <section class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            
+            <!-- Bloque Izquierdo: Regla 50/30/20 (Dona + Tabla Diagnóstico) -->
+            <div class="lg:col-span-6 bg-white rounded-2xl p-6 border border-slate-200/80 card-shadow flex flex-col justify-between">
+                <div>
+                    <div class="flex items-center justify-between mb-4">
+                        <div>
+                            <h2 class="text-base font-bold text-slate-900 flex items-center gap-2">
+                                <i class="fa-solid fa-scale-balanced text-indigo-600"></i>
+                                Motor Inteligente Regla 50 / 30 / 20
+                            </h2>
+                            <p class="text-xs text-slate-500 mt-0.5">Distribución estructural de tus ingresos reales</p>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-12 gap-4 items-center my-2">
+                        <div class="sm:col-span-5 h-48 relative flex items-center justify-center">
+                            <canvas id="ruleChart"></canvas>
+                        </div>
+                        <div class="sm:col-span-7 overflow-x-auto">
+                            <table class="w-full text-left border-collapse">
+                                <thead>
+                                    <tr class="border-b border-slate-100 text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                                        <th class="py-2">Bloque</th>
+                                        <th class="py-2 text-right">Ideal</th>
+                                        <th class="py-2 text-right">Real</th>
+                                        <th class="py-2 text-right">Monto</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="rule-503020-tbody" class="divide-y divide-slate-100 text-xs">
+                                    <!-- Renderizado dinámico JS -->
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Diagnóstico textual automático 50/30/20 -->
+                <div id="rule-diagnostic-box" class="mt-4 p-3.5 rounded-xl bg-indigo-50/70 border border-indigo-100 text-xs text-indigo-950 flex items-start gap-2.5">
+                    <i class="fa-solid fa-wand-magic-sparkles text-indigo-600 mt-0.5"></i>
+                    <p id="rule-diagnostic-text" class="leading-relaxed">Calculando diagnóstico financiero...</p>
+                </div>
+            </div>
+
+            <!-- Bloque Derecho: Gráfica Comparativa Presupuesto vs Gastado Real -->
+            <div class="lg:col-span-6 bg-white rounded-2xl p-6 border border-slate-200/80 card-shadow flex flex-col justify-between">
+                <div class="flex items-center justify-between mb-4">
+                    <div>
+                        <h2 class="text-base font-bold text-slate-900 flex items-center gap-2">
+                            <i class="fa-solid fa-chart-column text-emerald-600"></i>
+                            Presupuesto vs. Gastado Real por Categoría
+                        </h2>
+                        <p class="text-xs text-slate-500 mt-0.5">Comparativa visual en tiempo real según tu bitácora</p>
+                    </div>
+                    <div class="flex items-center gap-3 text-xs font-medium">
+                        <span class="flex items-center gap-1.5 text-slate-600"><span class="w-2.5 h-2.5 rounded-sm bg-slate-300"></span> Presupuesto</span>
+                        <span class="flex items-center gap-1.5 text-slate-600"><span class="w-2.5 h-2.5 rounded-sm bg-indigo-600"></span> Gastado</span>
+                    </div>
+                </div>
+                <div class="h-64 w-full">
+                    <canvas id="categoryBarChart"></canvas>
+                </div>
+            </div>
+
+        </section>
+
+        <!-- SECCIÓN 3: DESGLOSE INTELIGENTE POR CATEGORÍA (PRESUPUESTOS EDITABLES Y BARRAS) -->
+        <section class="bg-white rounded-2xl p-6 border border-slate-200/80 card-shadow">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-5">
+                <div>
+                    <h2 class="text-base font-bold text-slate-900 flex items-center gap-2">
+                        <i class="fa-solid fa-layer-group text-indigo-600"></i>
+                        Desglose Inteligente por Categoría
+                    </h2>
+                    <p class="text-xs text-slate-500 mt-0.5">Haz clic en cualquier monto de <strong>Presupuesto Asignado</strong> para ajustarlo a tu realidad</p>
+                </div>
+                <div class="text-xs text-slate-500 bg-slate-50 px-3 py-1.5 rounded-lg border border-slate-200/70">
+                    Presupuesto Total: <strong id="cat-total-budget" class="text-slate-900">$0.00</strong> · Disponible Total: <strong id="cat-total-available" class="text-emerald-600">$0.00</strong>
+                </div>
+            </div>
+
+            <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse min-w-[760px]">
+                    <thead>
+                        <tr class="border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-400 bg-slate-50/60">
+                            <th class="py-3 px-4 rounded-tl-xl">Categoría</th>
+                            <th class="py-3 px-4 text-right">Presupuesto Asignado</th>
+                            <th class="py-3 px-4 text-right">Gastado Real</th>
+                            <th class="py-3 px-4 text-right">Disponible</th>
+                            <th class="py-3 px-4 w-56">Progreso de Consumo</th>
+                            <th class="py-3 px-4 text-center rounded-tr-xl">Estado</th>
+                        </tr>
+                    </thead>
+                    <tbody id="categories-tbody" class="divide-y divide-slate-100 text-sm">
+                        <!-- Renderizado dinámico JS -->
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <!-- SECCIÓN 4: RASTREADOR INTELIGENTE DE METAS DE AHORRO -->
+        <section class="bg-white rounded-2xl p-6 border border-slate-200/80 card-shadow">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5">
+                <div>
+                    <h2 class="text-base font-bold text-slate-900 flex items-center gap-2">
+                        <i class="fa-solid fa-piggy-bank text-emerald-600"></i>
+                        Control y Proyección de Metas de Ahorro
+                    </h2>
+                    <p class="text-xs text-slate-500 mt-0.5">Edita el <strong>Aporte de esta Quincena</strong> directamente en cada meta para calcular cuándo la alcanzarás</p>
+                </div>
+                <button onclick="openGoalModal()" class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-xs font-bold transition cursor-pointer self-start sm:self-auto">
+                    <i class="fa-solid fa-plus"></i> Nueva Meta de Ahorro
+                </button>
+            </div>
+
+            <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse min-w-[850px]">
+                    <thead>
+                        <tr class="border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-400 bg-slate-50/60">
+                            <th class="py-3 px-4 rounded-tl-xl">Meta de Ahorro</th>
+                            <th class="py-3 px-4 text-right">Objetivo Total</th>
+                            <th class="py-3 px-4 text-right">Acumulado Anterior</th>
+                            <th class="py-3 px-4 text-right">Aporte Quincena</th>
+                            <th class="py-3 px-4 text-right">Nuevo Acumulado</th>
+                            <th class="py-3 px-4 text-right">Faltante</th>
+                            <th class="py-3 px-4 w-48">Avance (%)</th>
+                            <th class="py-3 px-4 text-center">Tiempo Est.</th>
+                            <th class="py-3 px-4 text-center rounded-tr-xl">Estado</th>
+                        </tr>
+                    </thead>
+                    <tbody id="goals-tbody" class="divide-y divide-slate-100 text-sm">
+                        <!-- Renderizado dinámico JS -->
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <!-- SECCIÓN 5: REGISTRO DE INGRESOS Y BITÁCORA DE MOVIMIENTOS -->
+        <section class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            
+            <!-- Columna Izquierda: Registro de Ingresos + Formulario Rápido de Nuevo Movimiento -->
+            <div class="lg:col-span-4 space-y-6">
+                
+                <!-- Formulario Rápido para Registrar Gasto o Ingreso -->
+                <div class="bg-white rounded-2xl p-6 border border-slate-200/80 card-shadow">
+                    <h2 class="text-base font-bold text-slate-900 flex items-center gap-2 mb-1">
+                        <i class="fa-solid fa-circle-plus text-indigo-600"></i>
+                        Registrar Movimiento
+                    </h2>
+                    <p class="text-xs text-slate-500 mb-4">Agrega un gasto o ingreso y observa el impacto al instante</p>
+
+                    <!-- Switch Tipo de Operación -->
+                    <div class="grid grid-cols-2 gap-2 p-1 bg-slate-100 rounded-xl mb-4">
+                        <button type="button" id="tab-btn-expense" onclick="switchTxForm('expense')" class="py-2 rounded-lg text-xs font-bold bg-white text-indigo-600 shadow-sm transition cursor-pointer">
+                            <i class="fa-solid fa-arrow-up-right-from-square mr-1"></i> Nuevo Gasto
+                        </button>
+                        <button type="button" id="tab-btn-income" onclick="switchTxForm('income')" class="py-2 rounded-lg text-xs font-bold text-slate-600 hover:text-slate-900 transition cursor-pointer">
+                            <i class="fa-solid fa-arrow-down-to-bracket mr-1"></i> Nuevo Ingreso
+                        </button>
+                    </div>
+
+                    <!-- Formulario Gasto -->
+                    <form id="expense-form" onsubmit="addExpense(event)" class="space-y-3">
+                        <div class="grid grid-cols-2 gap-3">
+                            <div>
+                                <label class="block text-[11px] font-bold uppercase text-slate-500 mb-1">Fecha</label>
+                                <input type="date" id="exp-date" required class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-bold uppercase text-slate-500 mb-1">Monto ($)</label>
+                                <input type="number" id="exp-amount" required min="0.01" step="0.01" placeholder="0.00" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                            </div>
+                        </div>
+
+                        <div>
+                            <label class="block text-[11px] font-bold uppercase text-slate-500 mb-1">Descripción / Comercio</label>
+                            <input type="text" id="exp-desc" required placeholder="Ej. Súper semanal, Café, Gasolina..." class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                        </div>
+
+                        <div class="grid grid-cols-2 gap-3">
+                            <div>
+                                <label class="block text-[11px] font-bold uppercase text-slate-500 mb-1">Tipo de Gasto</label>
+                                <select id="exp-type" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-medium bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                                    <option value="Fijo">Fijo (Necesidad)</option>
+                                    <option value="Variable" selected>Variable</option>
+                                    <option value="Hormiga/Ocio">Hormiga / Ocio</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-bold uppercase text-slate-500 mb-1">Categoría</label>
+                                <select id="exp-category" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-medium bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                                    <option value="Alimentación y Súper">Alimentación y Súper</option>
+                                    <option value="Vivienda y Servicios">Vivienda y Servicios</option>
+                                    <option value="Transporte y Gasolina">Transporte y Gasolina</option>
+                                    <option value="Salud y Cuidado Personal">Salud y Cuidado Personal</option>
+                                    <option value="Deudas y Tarjetas">Deudas y Tarjetas</option>
+                                    <option value="Ocio y Entretenimiento">Ocio y Entretenimiento</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-2 gap-3">
+                            <div>
+                                <label class="block text-[11px] font-bold uppercase text-slate-500 mb-1">Método de Pago</label>
+                                <select id="exp-method" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-medium bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                                    <option value="Débito">Tarjeta Débito</option>
+                                    <option value="Tarjeta Crédito">Tarjeta Crédito</option>
+                                    <option value="Efectivo">Efectivo</option>
+                                    <option value="Transferencia">Transferencia</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-bold uppercase text-slate-500 mb-1">¿Gasto Esencial?</label>
+                                <select id="exp-essential" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-medium bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                                    <option value="Sí">Sí (Necesario)</option>
+                                    <option value="No">No (Prescindible)</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <button type="submit" class="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-sm transition cursor-pointer mt-2">
+                            <i class="fa-solid fa-plus mr-1.5"></i> Agregar Gasto a Bitácora
+                        </button>
+                    </form>
+
+                    <!-- Formulario Ingreso (Oculto por defecto) -->
+                    <form id="income-form" onsubmit="addIncome(event)" class="space-y-3 hidden">
+                        <div class="grid grid-cols-2 gap-3">
+                            <div>
+                                <label class="block text-[11px] font-bold uppercase text-slate-500 mb-1">Fecha</label>
+                                <input type="date" id="inc-date" required class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-bold uppercase text-slate-500 mb-1">Clasificación</label>
+                                <select id="inc-type" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-medium bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                                    <option value="Fijo">Ingreso Fijo</option>
+                                    <option value="Extra">Ingreso Extra / Bono</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div>
+                            <label class="block text-[11px] font-bold uppercase text-slate-500 mb-1">Concepto de Ingreso</label>
+                            <input type="text" id="inc-concept" required placeholder="Ej. Sueldo Neto, Venta, Freelance..." class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                        </div>
+
+                        <div class="grid grid-cols-2 gap-3">
+                            <div>
+                                <label class="block text-[11px] font-bold uppercase text-slate-500 mb-1">Esperado ($)</label>
+                                <input type="number" id="inc-expected" required min="0" step="0.01" placeholder="0.00" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-bold uppercase text-slate-500 mb-1">Recibido Real ($)</label>
+                                <input type="number" id="inc-real" required min="0.01" step="0.01" placeholder="0.00" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold text-emerald-700 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                            </div>
+                        </div>
+
+                        <button type="submit" class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm transition cursor-pointer mt-2">
+                            <i class="fa-solid fa-plus mr-1.5"></i> Registrar Ingreso
+                        </button>
+                    </form>
+                </div>
+
+                <!-- Tabla Resumen de Ingresos de la Quincena -->
+                <div class="bg-white rounded-2xl p-6 border border-slate-200/80 card-shadow">
+                    <h3 class="text-sm font-bold text-slate-900 flex items-center gap-2 mb-3">
+                        <i class="fa-solid fa-money-bill-trend-up text-emerald-600"></i>
+                        Fuentes de Ingreso (Quincena)
+                    </h3>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left border-collapse">
+                            <thead>
+                                <tr class="border-b border-slate-100 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                                    <th class="py-2">Concepto</th>
+                                    <th class="py-2 text-right">Real</th>
+                                    <th class="py-2 text-center w-8"></th>
+                                </tr>
+                            </thead>
+                            <tbody id="incomes-tbody" class="divide-y divide-slate-100 text-xs">
+                                <!-- Renderizado dinámico JS -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+            </div>
+
+            <!-- Columna Derecha: Bitácora Diaria de Gastos con Filtros -->
+            <div class="lg:col-span-8 bg-white rounded-2xl p-6 border border-slate-200/80 card-shadow flex flex-col">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5">
+                    <div>
+                        <h2 class="text-base font-bold text-slate-900 flex items-center gap-2">
+                            <i class="fa-solid fa-receipt text-indigo-600"></i>
+                            Bitácora Diaria de Movimientos
+                        </h2>
+                        <p class="text-xs text-slate-500 mt-0.5">Historial detallado con impacto porcentual sobre tu presupuesto total</p>
+                    </div>
+
+                    <!-- Filtros -->
+                    <div class="flex flex-wrap items-center gap-2">
+                        <select id="filter-type" onchange="renderAll()" class="bg-slate-50 border border-slate-200 text-slate-700 text-xs font-semibold rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                            <option value="ALL">Todos los Tipos</option>
+                            <option value="Fijo">Solo Fijos</option>
+                            <option value="Variable">Solo Variables</option>
+                            <option value="Hormiga/Ocio">Solo Hormiga/Ocio</option>
+                        </select>
+
+                        <select id="filter-category" onchange="renderAll()" class="bg-slate-50 border border-slate-200 text-slate-700 text-xs font-semibold rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                            <option value="ALL">Todas las Categorías</option>
+                            <option value="Vivienda y Servicios">Vivienda y Servicios</option>
+                            <option value="Alimentación y Súper">Alimentación y Súper</option>
+                            <option value="Transporte y Gasolina">Transporte y Gasolina</option>
+                            <option value="Salud y Cuidado Personal">Salud y Cuidado Personal</option>
+                            <option value="Deudas y Tarjetas">Deudas y Tarjetas</option>
+                            <option value="Ocio y Entretenimiento">Ocio y Entretenimiento</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="overflow-x-auto flex-1">
+                    <table class="w-full text-left border-collapse min-w-[720px]">
+                        <thead>
+                            <tr class="border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-400 bg-slate-50/60">
+                                <th class="py-3 px-3 rounded-tl-xl">Fecha</th>
+                                <th class="py-3 px-3">Tipo</th>
+                                <th class="py-3 px-3">Categoría</th>
+                                <th class="py-3 px-3">Descripción</th>
+                                <th class="py-3 px-3">Pago</th>
+                                <th class="py-3 px-3 text-right">Monto</th>
+                                <th class="py-3 px-3 text-right">% Presup.</th>
+                                <th class="py-3 px-3 text-center rounded-tr-xl">Acción</th>
+                            </tr>
+                        </thead>
+                        <tbody id="expenses-tbody" class="divide-y divide-slate-100 text-xs">
+                            <!-- Renderizado dinámico JS -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+        </section>
+
+    </main>
+
+    <!-- Lógica Completa de la Aplicación -->
+    <script>
+        // ==========================================
+        // 1. DATOS INICIALES (IDÉNTICOS A LA HOJA V3)
+        // ==========================================
+        const STORAGE_KEY = 'finanzas_quincenales_dashboard_v3';
+
+        const DEFAULT_DATA = {
+            settings: {
+                period: 'Quincena 1 (Del 1 al 15)',
+                savingsTargetPct: 20, // 20%
+                antCapPct: 5,         // 5%
+                daysLeft: 6           // 6 días restantes
+            },
+            categories: [
+                { id: 'cat-1', name: 'Vivienda y Servicios', budget: 4800, icon: 'fa-house', color: '#4f46e5' },
+                { id: 'cat-2', name: 'Alimentación y Súper', budget: 2600, icon: 'fa-cart-shopping', color: '#10b981' },
+                { id: 'cat-3', name: 'Transporte y Gasolina', budget: 1300, icon: 'fa-car', color: '#0ea5e9' },
+                { id: 'cat-4', name: 'Salud y Cuidado Personal', budget: 700, icon: 'fa-heart-pulse', color: '#ec4899' },
+                { id: 'cat-5', name: 'Deudas y Tarjetas', budget: 1500, icon: 'fa-credit-card', color: '#f59e0b' },
+                { id: 'cat-6', name: 'Ocio y Entretenimiento', budget: 1100, icon: 'fa-film', color: '#8b5cf6' }
+            ],
+            goals: [
+                { id: 'goal-1', name: 'Fondo de Emergencia', target: 30000, initial: 12000, contribution: 1500 },
+                { id: 'goal-2', name: 'Vacaciones / Viajes', target: 12000, initial: 3500, contribution: 800 },
+                { id: 'goal-3', name: 'Inversión / Patrimonio', target: 20000, initial: 5000, contribution: 700 },
+                { id: 'goal-4', name: 'Fondo Libertad / Extra', target: 10000, initial: 1000, contribution: 500 }
+            ],
+            incomes: [
+                { id: 'inc-1', date: '2026-12-01', concept: 'Sueldo Neto Quincenal', type: 'Fijo', expected: 13500, real: 13500 },
+                { id: 'inc-2', date: '2026-12-05', concept: 'Bono Productividad', type: 'Extra', expected: 1000, real: 1200 },
+                { id: 'inc-3', date: '2026-12-08', concept: 'Proyecto Freelance', type: 'Extra', expected: 500, real: 800 }
+            ],
+            expenses: [
+                { id: 'exp-1', date: '2026-12-01', type: 'Fijo', category: 'Vivienda y Servicios', amount: 4200, method: 'Transferencia', desc: 'Renta Departamento', essential: 'Sí' },
+                { id: 'exp-2', date: '2026-12-02', type: 'Fijo', category: 'Vivienda y Servicios', amount: 550, method: 'Débito', desc: 'Internet Fibra y Luz', essential: 'Sí' },
+                { id: 'exp-3', date: '2026-12-03', type: 'Variable', category: 'Alimentación y Súper', amount: 1450, method: 'Débito', desc: 'Despensa Quincenal Súper', essential: 'Sí' },
+                { id: 'exp-4', date: '2026-12-04', type: 'Fijo', category: 'Deudas y Tarjetas', amount: 1500, method: 'Transferencia', desc: 'Pago Mensualidad Tarjeta', essential: 'Sí' },
+                { id: 'exp-5', date: '2026-12-05', type: 'Variable', category: 'Transporte y Gasolina', amount: 750, method: 'Tarjeta Crédito', desc: 'Carga Gasolina Magna', essential: 'Sí' },
+                { id: 'exp-6', date: '2026-12-06', type: 'Hormiga/Ocio', category: 'Ocio y Entretenimiento', amount: 145, method: 'Efectivo', desc: 'Café y Panadería', essential: 'No' },
+                { id: 'exp-7', date: '2026-12-07', type: 'Variable', category: 'Alimentación y Súper', amount: 680, method: 'Débito', desc: 'Frutas, Verduras y Carnes', essential: 'Sí' },
+                { id: 'exp-8', date: '2026-12-07', type: 'Hormiga/Ocio', category: 'Ocio y Entretenimiento', amount: 520, method: 'Tarjeta Crédito', desc: 'Cena y Cine Fin de Semana', essential: 'No' },
+                { id: 'exp-9', date: '2026-12-08', type: 'Variable', category: 'Salud y Cuidado Personal', amount: 480, method: 'Débito', desc: 'Farmacia y Vitaminas', essential: 'Sí' },
+                { id: 'exp-10', date: '2026-12-09', type: 'Hormiga/Ocio', category: 'Alimentación y Súper', amount: 260, method: 'Tarjeta Crédito', desc: 'Comida a Domicilio (App)', essential: 'No' },
+                { id: 'exp-11', date: '2026-12-09', type: 'Variable', category: 'Transporte y Gasolina', amount: 320, method: 'Débito', desc: 'Uber y Estacionamientos', essential: 'Sí' }
+            ]
+        };
+
+        let appData = loadData();
+        let ruleChartInstance = null;
+        let barChartInstance = null;
+
+        // ==========================================
+        // 2. PERSISTENCIA Y UTILIDADES
+        // ==========================================
+        function loadData() {
+            try {
+                const saved = localStorage.getItem(STORAGE_KEY);
+                if (saved) {
+                    return JSON.parse(saved);
+                }
+            } catch (e) {
+                console.error('Error leyendo LocalStorage:', e);
+            }
+            return JSON.parse(JSON.stringify(DEFAULT_DATA));
+        }
+
+        function saveData() {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(appData));
+            } catch (e) {
+                console.error('Error guardando en LocalStorage:', e);
+            }
+        }
+
+        function formatCurrency(val) {
+            return new Intl.NumberFormat('es-MX', {
+                style: 'currency',
+                currency: 'MXN',
+                minimumFractionDigits: 2
+            }).format(val || 0);
+        }
+
+        function showToast(message, type = 'success') {
+            const toast = document.getElementById('toast');
+            const msgEl = document.getElementById('toast-msg');
+            const iconEl = document.getElementById('toast-icon');
+            
+            msgEl.textContent = message;
+            if (type === 'warning') {
+                iconEl.className = 'fa-solid fa-triangle-exclamation text-amber-400 text-base';
+            } else if (type === 'danger') {
+                iconEl.className = 'fa-solid fa-trash-can text-rose-400 text-base';
+            } else {
+                iconEl.className = 'fa-solid fa-circle-check text-emerald-400 text-base';
+            }
+
+            toast.classList.remove('translate-y-24', 'opacity-0');
+            setTimeout(() => {
+                toast.classList.add('translate-y-24', 'opacity-0');
+            }, 3000);
+        }
+
+        // ==========================================
+        // 3. MOTOR DE CÁLCULOS INTELIGENTES (FÓRMULAS V3)
+        // ==========================================
+        function calculateMetrics() {
+            // Ingresos
+            const incomeExpected = appData.incomes.reduce((acc, item) => acc + Number(item.expected || 0), 0);
+            const incomeReal = appData.incomes.reduce((acc, item) => acc + Number(item.real || 0), 0);
+
+            // Gastos por tipo
+            const fixedExpenses = appData.expenses
+                .filter(e => e.type === 'Fijo')
+                .reduce((acc, e) => acc + Number(e.amount || 0), 0);
+
+            const variableExpenses = appData.expenses
+                .filter(e => e.type === 'Variable')
+                .reduce((acc, e) => acc + Number(e.amount || 0), 0);
+
+            const antExpenses = appData.expenses
+                .filter(e => e.type === 'Hormiga/Ocio')
+                .reduce((acc, e) => acc + Number(e.amount || 0), 0);
+
+            const totalExpenses = fixedExpenses + variableExpenses + antExpenses;
+
+            // Ahorro total quincenal (suma de aportes en metas)
+            const totalSavingsContribution = appData.goals.reduce((acc, g) => acc + Number(g.contribution || 0), 0);
+
+            // Metas y límites
+            const savingsTargetRatio = (Number(appData.settings.savingsTargetPct) || 20) / 100;
+            const antCapRatio = (Number(appData.settings.antCapPct) || 5) / 100;
+            const daysLeft = Math.max(1, Number(appData.settings.daysLeft) || 1);
+
+            const savingsTargetAmt = incomeReal * savingsTargetRatio;
+            const expensesLimitAmt = incomeReal * (1 - savingsTargetRatio);
+            const antCapAmt = incomeReal * antCapRatio;
+
+            // Porcentajes reales
+            const savingsRatePct = incomeReal > 0 ? (totalSavingsContribution / incomeReal) * 100 : 0;
+            const antPct = incomeReal > 0 ? (antExpenses / incomeReal) * 100 : 0;
+
+            // Saldo Libre y Presupuesto Diario
+            const freeBalance = incomeReal - totalExpenses - totalSavingsContribution;
+            const dailyBudget = freeBalance > 0 ? (freeBalance / daysLeft) : 0;
+
+            // Regla 50/30/20
+            const lifestyleExpenses = variableExpenses + antExpenses;
+            const needsPct = incomeReal > 0 ? (fixedExpenses / incomeReal) * 100 : 0;
+            const lifestylePct = incomeReal > 0 ? (lifestyleExpenses / incomeReal) * 100 : 0;
+
+            // Presupuesto total por categorías
+            const totalCategoryBudget = appData.categories.reduce((acc, c) => acc + Number(c.budget || 0), 0);
+
+            return {
+                incomeExpected,
+                incomeReal,
+                fixedExpenses,
+                variableExpenses,
+                antExpenses,
+                totalExpenses,
+                totalSavingsContribution,
+                savingsTargetAmt,
+                expensesLimitAmt,
+                antCapAmt,
+                savingsRatePct,
+                antPct,
+                freeBalance,
+                dailyBudget,
+                daysLeft,
+                lifestyleExpenses,
+                needsPct,
+                lifestylePct,
+                totalCategoryBudget
+            };
+        }
+
+        // ==========================================
+        // 4. RENDERIZADO DE UI Y COMPONENTES
+        // ==========================================
+        function renderAll() {
+            const m = calculateMetrics();
+
+            // Sincronizar inputs de cabecera
+            document.getElementById('period-select').value = appData.settings.period;
+            document.getElementById('cfg-savings-target').value = appData.settings.savingsTargetPct;
+            document.getElementById('cfg-ant-cap').value = appData.settings.antCapPct;
+            document.getElementById('cfg-days-left').value = appData.settings.daysLeft;
+
+            renderKPIs(m);
+            renderRule503020(m);
+            renderCategories(m);
+            renderGoals();
+            renderIncomes();
+            renderExpenses(m);
+            renderCharts(m);
+        }
+
+        function renderKPIs(m) {
+            // 1. Ingresos
+            document.getElementById('kpi-income-real').textContent = formatCurrency(m.incomeReal);
+            document.getElementById('kpi-income-expected').textContent = formatCurrency(m.incomeExpected);
+            const incBadge = document.getElementById('kpi-income-badge');
+            if (m.incomeReal >= m.incomeExpected) {
+                incBadge.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold bg-emerald-50 text-emerald-700';
+                incBadge.innerHTML = `<i class="fa-solid fa-circle-check"></i> En meta (+${formatCurrency(m.incomeReal - m.incomeExpected)})`;
+            } else {
+                incBadge.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold bg-amber-50 text-amber-700';
+                incBadge.innerHTML = `<i class="fa-solid fa-clock"></i> Faltan ${formatCurrency(m.incomeExpected - m.incomeReal)}`;
+            }
+
+            // 2. Gastos
+            document.getElementById('kpi-expenses-real').textContent = formatCurrency(m.totalExpenses);
+            document.getElementById('kpi-expenses-limit').textContent = formatCurrency(m.expensesLimitAmt);
+            const expBadge = document.getElementById('kpi-expenses-badge');
+            if (m.totalExpenses <= m.expensesLimitAmt) {
+                expBadge.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold bg-emerald-50 text-emerald-700';
+                expBadge.innerHTML = `<i class="fa-solid fa-shield-halved"></i> Bajo control`;
+            } else {
+                expBadge.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold bg-rose-50 text-rose-700';
+                expBadge.innerHTML = `<i class="fa-solid fa-triangle-exclamation"></i> Exceso de gasto`;
+            }
+
+            // 3. Ahorro
+            document.getElementById('kpi-savings-real').textContent = formatCurrency(m.totalSavingsContribution);
+            document.getElementById('kpi-savings-rate').textContent = `${m.savingsRatePct.toFixed(1)}%`;
+            document.getElementById('kpi-savings-target-pct').textContent = `${appData.settings.savingsTargetPct}%`;
+            document.getElementById('kpi-savings-target-amt').textContent = formatCurrency(m.savingsTargetAmt);
+            const savBadge = document.getElementById('kpi-savings-badge');
+            if (m.totalSavingsContribution >= m.savingsTargetAmt) {
+                savBadge.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold bg-emerald-50 text-emerald-700';
+                savBadge.innerHTML = `<i class="fa-solid fa-trophy"></i> Meta de ahorro lograda`;
+            } else {
+                savBadge.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold bg-amber-50 text-amber-700';
+                savBadge.innerHTML = `<i class="fa-solid fa-arrow-up"></i> Faltan ${formatCurrency(m.savingsTargetAmt - m.totalSavingsContribution)}`;
+            }
+
+            // 4. Gasto Hormiga
+            document.getElementById('kpi-ant-real').textContent = formatCurrency(m.antExpenses);
+            document.getElementById('kpi-ant-pct').textContent = `${m.antPct.toFixed(1)}%`;
+            document.getElementById('kpi-ant-cap-pct').textContent = `${appData.settings.antCapPct}%`;
+            document.getElementById('kpi-ant-cap-amt').textContent = formatCurrency(m.antCapAmt);
+            const antBadge = document.getElementById('kpi-ant-badge');
+            if (m.antExpenses > m.antCapAmt) {
+                antBadge.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold bg-rose-50 text-rose-700';
+                antBadge.innerHTML = `<i class="fa-solid fa-fire"></i> ALERTA: Fuga de dinero`;
+            } else {
+                antBadge.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold bg-emerald-50 text-emerald-700';
+                antBadge.innerHTML = `<i class="fa-solid fa-check"></i> Nivel saludable`;
+            }
+
+            // 5. Presupuesto Diario & Saldo Libre
+            document.getElementById('kpi-daily-budget').innerHTML = `${formatCurrency(m.dailyBudget)}<span class="text-xs font-normal text-indigo-200">/día</span>`;
+            const freeBalEl = document.getElementById('kpi-free-balance');
+            freeBalEl.textContent = formatCurrency(m.freeBalance);
+            const balBadge = document.getElementById('kpi-balance-badge');
+            if (m.freeBalance >= 0) {
+                freeBalEl.className = 'font-bold text-emerald-300';
+                balBadge.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-400/20';
+                balBadge.innerHTML = `<i class="fa-solid fa-arrow-trend-up"></i> Superávit (${m.daysLeft} días rest.)`;
+            } else {
+                freeBalEl.className = 'font-bold text-rose-300';
+                balBadge.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold bg-rose-500/20 text-rose-300 border border-rose-400/20';
+                balBadge.innerHTML = `<i class="fa-solid fa-circle-exclamation"></i> Déficit quincenal`;
+            }
+        }
+
+        function renderRule503020(m) {
+            const tbody = document.getElementById('rule-503020-tbody');
+            const blocks = [
+                {
+                    name: 'Necesidades (Fijos)',
+                    ideal: 50,
+                    realPct: m.needsPct,
+                    amount: m.fixedExpenses,
+                    dotColor: 'bg-indigo-600'
+                },
+                {
+                    name: 'Estilo de Vida (Var/Ocio)',
+                    ideal: 30,
+                    realPct: m.lifestylePct,
+                    amount: m.lifestyleExpenses,
+                    dotColor: 'bg-amber-500'
+                },
+                {
+                    name: 'Ahorro e Inversión',
+                    ideal: 20,
+                    realPct: m.savingsRatePct,
+                    amount: m.totalSavingsContribution,
+                    dotColor: 'bg-emerald-500'
+                }
+            ];
+
+            tbody.innerHTML = blocks.map(b => {
+                const isGood = b.name.includes('Ahorro') ? b.realPct >= b.ideal : b.realPct <= b.ideal;
+                const pctColor = isGood ? 'text-emerald-600 font-bold' : 'text-rose-600 font-bold';
+                return `
+                    <tr>
+                        <td class="py-2.5 font-medium text-slate-700 flex items-center gap-2">
+                            <span class="w-2.5 h-2.5 rounded-full ${b.dotColor} shrink-0"></span>
+                            <span>${b.name}</span>
+                        </td>
+                        <td class="py-2.5 text-right text-slate-500">${b.ideal}%</td>
+                        <td class="py-2.5 text-right ${pctColor}">${b.realPct.toFixed(1)}%</td>
+                        <td class="py-2.5 text-right font-semibold text-slate-800">${formatCurrency(b.amount)}</td>
+                    </tr>
+                `;
+            }).join('');
+
+            // Diagnóstico textual inteligente
+            const diagEl = document.getElementById('rule-diagnostic-text');
+            let notes = [];
+            if (m.needsPct <= 50) {
+                notes.push(`Tus gastos fijos representan el <strong>${m.needsPct.toFixed(1)}%</strong> (excelente, dentro del 50% ideal).`);
+            } else {
+                notes.push(`Tus gastos fijos absorben el <strong>${m.needsPct.toFixed(1)}%</strong>, superando el 50% recomendado.`);
+            }
+            if (m.savingsRatePct >= 20) {
+                notes.push(`Destinas un sólido <strong>${m.savingsRatePct.toFixed(1)}%</strong> a tus metas de ahorro.`);
+            } else {
+                notes.push(`Tu tasa de ahorro es <strong>${m.savingsRatePct.toFixed(1)}%</strong>; intenta acercarla al 20%.`);
+            }
+            diagEl.innerHTML = notes.join(' ');
+        }
+
+        function renderCategories(m) {
+            const tbody = document.getElementById('categories-tbody');
+            let totalSpent = 0;
+
+            tbody.innerHTML = appData.categories.map((cat, idx) => {
+                const spent = appData.expenses
+                    .filter(e => e.category === cat.name)
+                    .reduce((acc, e) => acc + Number(e.amount || 0), 0);
+                
+                totalSpent += spent;
+                const available = cat.budget - spent;
+                const pct = cat.budget > 0 ? (spent / cat.budget) * 100 : (spent > 0 ? 100 : 0);
+                const barWidth = Math.min(100, Math.max(0, pct));
+
+                let barColor = 'bg-emerald-500';
+                let badgeHtml = '<span class="px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200/60">OK</span>';
+                
+                if (pct > 100) {
+                    barColor = 'bg-rose-500';
+                    badgeHtml = '<span class="px-2.5 py-1 rounded-full text-xs font-bold bg-rose-50 text-rose-700 border border-rose-200/60">EXCEDIDO</span>';
+                } else if (pct >= 85) {
+                    barColor = 'bg-amber-500';
+                    badgeHtml = '<span class="px-2.5 py-1 rounded-full text-xs font-bold bg-amber-50 text-amber-700 border border-amber-200/60">Cerca del límite</span>';
+                }
+
+                return `
+                    <tr class="hover:bg-slate-50/80 transition">
+                        <td class="py-3.5 px-4 font-semibold text-slate-800">
+                            <div class="flex items-center gap-3">
+                                <span class="w-8 h-8 rounded-xl flex items-center justify-center text-white text-xs shadow-sm" style="background-color: ${cat.color}">
+                                    <i class="fa-solid ${cat.icon}"></i>
+                                </span>
+                                <span>${cat.name}</span>
+                            </div>
+                        </td>
+                        <td class="py-3.5 px-4 text-right">
+                            <div class="inline-flex items-center justify-end gap-1 bg-slate-50 border border-slate-200 rounded-lg px-2 py-1 focus-within:ring-2 focus-within:ring-indigo-500 focus-within:bg-white">
+                                <span class="text-xs text-slate-400 font-semibold">$</span>
+                                <input type="number" min="0" step="50" value="${cat.budget}" 
+                                    onchange="updateCategoryBudget(${idx}, this.value)"
+                                    class="w-24 text-right text-sm font-bold text-slate-800 bg-transparent focus:outline-none">
+                            </div>
+                        </td>
+                        <td class="py-3.5 px-4 text-right font-semibold text-slate-700">${formatCurrency(spent)}</td>
+                        <td class="py-3.5 px-4 text-right font-bold ${available >= 0 ? 'text-emerald-600' : 'text-rose-600'}">${formatCurrency(available)}</td>
+                        <td class="py-3.5 px-4">
+                            <div class="flex items-center gap-2.5">
+                                <div class="flex-1 h-2.5 bg-slate-100 rounded-full overflow-hidden">
+                                    <div class="h-full ${barColor} rounded-full transition-all duration-500" style="width: ${barWidth}%"></div>
+                                </div>
+                                <span class="text-xs font-bold text-slate-600 w-11 text-right">${pct.toFixed(0)}%</span>
+                            </div>
+                        </td>
+                        <td class="py-3.5 px-4 text-center">${badgeHtml}</td>
+                    </tr>
+                `;
+            }).join('');
+
+            document.getElementById('cat-total-budget').textContent = formatCurrency(m.totalCategoryBudget);
+            const totalAvail = m.totalCategoryBudget - totalSpent;
+            const availEl = document.getElementById('cat-total-available');
+            availEl.textContent = formatCurrency(totalAvail);
+            availEl.className = totalAvail >= 0 ? 'text-emerald-600' : 'text-rose-600';
+        }
+
+        function renderGoals() {
+            const tbody = document.getElementById('goals-tbody');
+            tbody.innerHTML = appData.goals.map((goal, idx) => {
+                const newAccumulated = Number(goal.initial) + Number(goal.contribution);
+                const remaining = Math.max(0, Number(goal.target) - newAccumulated);
+                const pct = goal.target > 0 ? Math.min(100, (newAccumulated / goal.target) * 100) : 100;
+                
+                let fortnightsEst = '—';
+                if (remaining === 0) {
+                    fortnightsEst = '0 quinc.';
+                } else if (goal.contribution > 0) {
+                    const q = Math.ceil(remaining / goal.contribution);
+                    fortnightsEst = `${q} quinc.`;
+                } else {
+                    fortnightsEst = 'Sin aporte';
+                }
+
+                const isDone = remaining === 0;
+                const statusBadge = isDone
+                    ? '<span class="px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800">¡META LOGRADA!</span>'
+                    : '<span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-indigo-50 text-indigo-700">En curso</span>';
+
+                return `
+                    <tr class="hover:bg-slate-50/80 transition">
+                        <td class="py-3.5 px-4 font-bold text-slate-800">
+                            <div class="flex items-center justify-between gap-2">
+                                <span>${goal.name}</span>
+                                ${appData.goals.length > 1 ? `
+                                    <button onclick="deleteGoal(${idx})" title="Eliminar meta" class="text-slate-300 hover:text-rose-500 transition cursor-pointer">
+                                        <i class="fa-solid fa-xmark text-xs"></i>
+                                    </button>
+                                ` : ''}
+                            </div>
+                        </td>
+                        <td class="py-3.5 px-4 text-right text-slate-600 font-medium">${formatCurrency(goal.target)}</td>
+                        <td class="py-3.5 px-4 text-right text-slate-500">${formatCurrency(goal.initial)}</td>
+                        <td class="py-3.5 px-4 text-right">
+                            <div class="inline-flex items-center justify-end gap-1 bg-emerald-50/70 border border-emerald-200 rounded-lg px-2 py-1 focus-within:ring-2 focus-within:ring-emerald-500 focus-within:bg-white">
+                                <span class="text-xs text-emerald-600 font-bold">+$</span>
+                                <input type="number" min="0" step="50" value="${goal.contribution}"
+                                    onchange="updateGoalContribution(${idx}, this.value)"
+                                    class="w-20 text-right text-sm font-bold text-emerald-800 bg-transparent focus:outline-none">
+                            </div>
+                        </td>
+                        <td class="py-3.5 px-4 text-right font-extrabold text-slate-900">${formatCurrency(newAccumulated)}</td>
+                        <td class="py-3.5 px-4 text-right font-medium text-slate-500">${formatCurrency(remaining)}</td>
+                        <td class="py-3.5 px-4">
+                            <div class="flex items-center gap-2">
+                                <div class="flex-1 h-2.5 bg-slate-100 rounded-full overflow-hidden">
+                                    <div class="h-full bg-emerald-500 rounded-full transition-all duration-500" style="width: ${pct}%"></div>
+                                </div>
+                                <span class="text-xs font-bold text-emerald-700 w-10 text-right">${pct.toFixed(0)}%</span>
+                            </div>
+                        </td>
+                        <td class="py-3.5 px-4 text-center text-xs font-semibold text-slate-600">${fortnightsEst}</td>
+                        <td class="py-3.5 px-4 text-center">${statusBadge}</td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        function renderIncomes() {
+            const tbody = document.getElementById('incomes-tbody');
+            tbody.innerHTML = appData.incomes.map((inc, idx) => `
+                <tr class="hover:bg-slate-50">
+                    <td class="py-2.5">
+                        <div class="font-semibold text-slate-800">${inc.concept}</div>
+                        <div class="text-[10px] text-slate-400">${inc.date} · <span class="font-semibold text-indigo-600">${inc.type}</span></div>
+                    </td>
+                    <td class="py-2.5 text-right font-bold text-emerald-600">${formatCurrency(inc.real)}</td>
+                    <td class="py-2.5 text-center">
+                        <button onclick="deleteIncome(${idx})" title="Eliminar ingreso" class="text-slate-300 hover:text-rose-500 transition cursor-pointer p-1">
+                            <i class="fa-solid fa-trash-can"></i>
+                        </button>
+                    </td>
+                </tr>
+            `).join('');
+        }
+
+        function renderExpenses(m) {
+            const tbody = document.getElementById('expenses-tbody');
+            const filterType = document.getElementById('filter-type').value;
+            const filterCat = document.getElementById('filter-category').value;
+
+            const filtered = appData.expenses
+                .map((item, originalIndex) => ({ ...item, originalIndex }))
+                .filter(item => {
+                    const matchType = filterType === 'ALL' || item.type === filterType;
+                    const matchCat = filterCat === 'ALL' || item.category === filterCat;
+                    return matchType && matchCat;
+                })
+                .sort((a, b) => new Date(b.date) - new Date(a.date));
+
+            if (filtered.length === 0) {
+                tbody.innerHTML = `
+                    <tr>
+                        <td colspan="8" class="py-8 text-center text-slate-400 text-xs">
+                            No hay movimientos registrados con los filtros seleccionados.
+                        </td>
+                    </tr>
+                `;
+                return;
+            }
+
+            tbody.innerHTML = filtered.map(exp => {
+                const impactPct = m.totalCategoryBudget > 0 ? (exp.amount / m.totalCategoryBudget) * 100 : 0;
+                
+                let typeBadge = 'bg-slate-100 text-slate-700';
+                if (exp.type === 'Fijo') typeBadge = 'bg-indigo-50 text-indigo-700 border border-indigo-100';
+                if (exp.type === 'Variable') typeBadge = 'bg-sky-50 text-sky-700 border border-sky-100';
+                if (exp.type === 'Hormiga/Ocio') typeBadge = 'bg-amber-50 text-amber-700 border border-amber-100';
+
+                return `
+                    <tr class="hover:bg-slate-50/90 transition">
+                        <td class="py-3 px-3 text-slate-500 font-medium whitespace-nowrap">${exp.date}</td>
+                        <td class="py-3 px-3 whitespace-nowrap">
+                            <span class="px-2 py-0.5 rounded-md text-[11px] font-bold ${typeBadge}">${exp.type}</span>
+                        </td>
+                        <td class="py-3 px-3 text-slate-600 font-medium">${exp.category}</td>
+                        <td class="py-3 px-3 font-semibold text-slate-800">
+                            ${exp.desc}
+                            ${exp.essential === 'No' ? '<span class="ml-1 text-[10px] text-amber-600 font-normal">(No esencial)</span>' : ''}
+                        </td>
+                        <td class="py-3 px-3 text-slate-500">${exp.method}</td>
+                        <td class="py-3 px-3 text-right font-bold text-slate-900">${formatCurrency(exp.amount)}</td>
+                        <td class="py-3 px-3 text-right text-slate-500 font-medium">${impactPct.toFixed(1)}%</td>
+                        <td class="py-3 px-3 text-center">
+                            <button onclick="deleteExpense(${exp.originalIndex})" title="Eliminar gasto" class="text-slate-400 hover:text-rose-600 transition cursor-pointer p-1.5 rounded-lg hover:bg-rose-50">
+                                <i class="fa-solid fa-trash-can"></i>
+                            </button>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        // ==========================================
+        // 5. GRÁFICAS INTERACTIVAS (CHART.JS)
+        // ==========================================
+        function renderCharts(m) {
+            // 1. Gráfica Dona 50/30/20
+            const ctxRule = document.getElementById('ruleChart').getContext('2d');
+            if (ruleChartInstance) ruleChartInstance.destroy();
+
+            ruleChartInstance = new Chart(ctxRule, {
+                type: 'doughnut',
+                data: {
+                    labels: ['Necesidades (Fijos)', 'Estilo de Vida', 'Ahorro'],
+                    datasets: [{
+                        data: [m.fixedExpenses, m.lifestyleExpenses, m.totalSavingsContribution],
+                        backgroundColor: ['#4f46e5', '#f59e0b', '#10b981'],
+                        borderWidth: 2,
+                        borderColor: '#ffffff',
+                        hoverOffset: 6
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    cutout: '68%',
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: {
+                            callbacks: {
+                                label: function(ctx) {
+                                    return ` ${ctx.label}: ${formatCurrency(ctx.raw)}`;
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+
+            // 2. Gráfica Barras Comparativas por Categoría
+            const ctxBar = document.getElementById('categoryBarChart').getContext('2d');
+            if (barChartInstance) barChartInstance.destroy();
+
+            const labels = appData.categories.map(c => c.name.split(' ')[0]);
+            const budgetData = appData.categories.map(c => c.budget);
+            const spentData = appData.categories.map(c => 
+                appData.expenses
+                    .filter(e => e.category === c.name)
+                    .reduce((acc, e) => acc + Number(e.amount || 0), 0)
+            );
+
+            barChartInstance = new Chart(ctxBar, {
+                type: 'bar',
+                data: {
+                    labels: labels,
+                    datasets: [
+                        {
+                            label: 'Presupuesto',
+                            data: budgetData,
+                            backgroundColor: '#cbd5e1',
+                            borderRadius: 6,
+                            barPercentage: 0.75
+                        },
+                        {
+                            label: 'Gastado Real',
+                            data: spentData,
+                            backgroundColor: '#4f46e5',
+                            borderRadius: 6,
+                            barPercentage: 0.75
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: {
+                            callbacks: {
+                                label: function(ctx) {
+                                    return ` ${ctx.dataset.label}: ${formatCurrency(ctx.raw)}`;
+                                }
+                            }
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            grid: { color: '#f1f5f9' },
+                            ticks: {
+                                font: { size: 11, family: 'Inter' },
+                                callback: value => '$' + value
+                            }
+                        },
+                        x: {
+                            grid: { display: false },
+                            ticks: { font: { size: 11, weight: '600', family: 'Inter' } }
+                        }
+                    }
+                }
+            });
+        }
+
+        // ==========================================
+        // 6. ACCIONES INTERACTIVAS Y EVENTOS CRUD
+        // ==========================================
+        function updateSettings() {
+            appData.settings.period = document.getElementById('period-select').value;
+            appData.settings.savingsTargetPct = Math.max(1, Number(document.getElementById('cfg-savings-target').value) || 20);
+            appData.settings.antCapPct = Math.max(1, Number(document.getElementById('cfg-ant-cap').value) || 5);
+            appData.settings.daysLeft = Math.max(1, Number(document.getElementById('cfg-days-left').value) || 1);
+            saveData();
+            renderAll();
+            showToast('Parámetros actualizados');
+        }
+
+        function updateCategoryBudget(index, value) {
+            appData.categories[index].budget = Math.max(0, Number(value) || 0);
+            saveData();
+            renderAll();
+            showToast('Presupuesto de categoría actualizado');
+        }
+
+        function updateGoalContribution(index, value) {
+            appData.goals[index].contribution = Math.max(0, Number(value) || 0);
+            saveData();
+            renderAll();
+            showToast('Aporte de ahorro actualizado');
+        }
+
+        function switchTxForm(tab) {
+            const expForm = document.getElementById('expense-form');
+            const incForm = document.getElementById('income-form');
+            const btnExp = document.getElementById('tab-btn-expense');
+            const btnInc = document.getElementById('tab-btn-income');
+
+            if (tab === 'expense') {
+                expForm.classList.remove('hidden');
+                incForm.classList.add('hidden');
+                btnExp.className = 'py-2 rounded-lg text-xs font-bold bg-white text-indigo-600 shadow-sm transition cursor-pointer';
+                btnInc.className = 'py-2 rounded-lg text-xs font-bold text-slate-600 hover:text-slate-900 transition cursor-pointer';
+            } else {
+                expForm.classList.add('hidden');
+                incForm.classList.remove('hidden');
+                btnInc.className = 'py-2 rounded-lg text-xs font-bold bg-white text-emerald-600 shadow-sm transition cursor-pointer';
+                btnExp.className = 'py-2 rounded-lg text-xs font-bold text-slate-600 hover:text-slate-900 transition cursor-pointer';
+            }
+        }
+
+        function addExpense(e) {
+            e.preventDefault();
+            const newExp = {
+                id: 'exp-' + Date.now(),
+                date: document.getElementById('exp-date').value,
+                amount: Number(document.getElementById('exp-amount').value),
+                desc: document.getElementById('exp-desc').value.trim(),
+                type: document.getElementById('exp-type').value,
+                category: document.getElementById('exp-category').value,
+                method: document.getElementById('exp-method').value,
+                essential: document.getElementById('exp-essential').value
+            };
+
+            appData.expenses.push(newExp);
+            saveData();
+            renderAll();
+            
+            document.getElementById('exp-amount').value = '';
+            document.getElementById('exp-desc').value = '';
+            showToast('Gasto registrado en la bitácora');
+        }
+
+        function deleteExpense(index) {
+            appData.expenses.splice(index, 1);
+            saveData();
+            renderAll();
+            showToast('Gasto eliminado', 'danger');
+        }
+
+        function addIncome(e) {
+            e.preventDefault();
+            const newInc = {
+                id: 'inc-' + Date.now(),
+                date: document.getElementById('inc-date').value,
+                type: document.getElementById('inc-type').value,
+                concept: document.getElementById('inc-concept').value.trim(),
+                expected: Number(document.getElementById('inc-expected').value),
+                real: Number(document.getElementById('inc-real').value)
+            };
+
+            appData.incomes.push(newInc);
+            saveData();
+            renderAll();
+
+            document.getElementById('inc-concept').value = '';
+            document.getElementById('inc-expected').value = '';
+            document.getElementById('inc-real').value = '';
+            showToast('Ingreso registrado correctamente');
+        }
+
+        function deleteIncome(index) {
+            appData.incomes.splice(index, 1);
+            saveData();
+            renderAll();
+            showToast('Ingreso eliminado', 'danger');
+        }
+
+        // Modales Metas y Reinicio
+        function openGoalModal() {
+            document.getElementById('goal-modal').classList.remove('hidden');
+            document.getElementById('goal-modal').classList.add('flex');
+        }
+
+        function closeGoalModal() {
+            document.getElementById('goal-modal').classList.add('hidden');
+            document.getElementById('goal-modal').classList.remove('flex');
+        }
+
+        function addNewGoal(e) {
+            e.preventDefault();
+            appData.goals.push({
+                id: 'goal-' + Date.now(),
+                name: document.getElementById('goal-name').value.trim(),
+                target: Number(document.getElementById('goal-target').value),
+                initial: Number(document.getElementById('goal-initial').value),
+                contribution: Number(document.getElementById('goal-contribution').value)
+            });
+            saveData();
+            renderAll();
+            document.getElementById('goal-form').reset();
+            closeGoalModal();
+            showToast('Nueva meta de ahorro creada');
+        }
+
+        function deleteGoal(index) {
+            appData.goals.splice(index, 1);
+            saveData();
+            renderAll();
+            showToast('Meta eliminada', 'danger');
+        }
+
+        function openResetModal() {
+            document.getElementById('reset-modal').classList.remove('hidden');
+            document.getElementById('reset-modal').classList.add('flex');
+        }
+
+        function closeResetModal() {
+            document.getElementById('reset-modal').classList.add('hidden');
+            document.getElementById('reset-modal').classList.remove('flex');
+        }
+
+        function confirmResetData() {
+            appData = JSON.parse(JSON.stringify(DEFAULT_DATA));
+            saveData();
+            renderAll();
+            closeResetModal();
+            showToast('Datos restaurados a la plantilla inicial', 'warning');
+        }
+
+        // Exportación CSV compatible con Excel / Google Sheets
+        function exportToCSV() {
+            let csv = 'Seccion,Fecha,Tipo/Clasificacion,Categoria/Concepto,Descripcion,Metodo,Monto\n';
+            
+            appData.incomes.forEach(i => {
+                csv += `Ingreso,${i.date},${i.type},"${i.concept}","Ingreso Quincenal",Transferencia,${i.real}\n`;
+            });
+            appData.expenses.forEach(e => {
+                csv += `Gasto,${e.date},${e.type},"${e.category}","${e.desc}",${e.method},${e.amount}\n`;
+            });
+            appData.goals.forEach(g => {
+                csv += `Meta Ahorro,,Ahorro,"${g.name}","Objetivo: ${g.target} | Acumulado: ${g.initial + g.contribution}",Aporte Quincenal,${g.contribution}\n`;
+            });
+
+            const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `Finanzas_Quincenales_${new Date().toISOString().slice(0,10)}.csv`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            showToast('Archivo CSV descargado');
+        }
+
+        // Inicialización al cargar
+        window.addEventListener('DOMContentLoaded', () => {
+            const today = new Date().toISOString().split('T')[0];
+            document.getElementById('exp-date').value = today;
+            document.getElementById('inc-date').value = today;
+            renderAll();
+        });
+    </script>
+</body>
+</html>
